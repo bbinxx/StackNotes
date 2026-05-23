@@ -10,9 +10,11 @@ final hiveServiceProvider = Provider<HiveService>((ref) {
 class HiveService {
   static const String groupsBoxName = 'groups_v2';
   static const String pdfsBoxName = 'pdfs_v2';
+  static const String settingsBoxName = 'settings_v1';
 
   late Box<Group> _groupsBox;
   late Box<PdfItem> _pdfsBox;
+  late Box<dynamic> _settingsBox;
 
   Future<void> init() async {
     await Hive.initFlutter();
@@ -22,7 +24,20 @@ class HiveService {
 
     _groupsBox = await Hive.openBox<Group>(groupsBoxName);
     _pdfsBox = await Hive.openBox<PdfItem>(pdfsBoxName);
+    _settingsBox = await Hive.openBox<dynamic>(settingsBoxName);
   }
+
+  // --- Settings ---
+
+  dynamic getSetting(String key, {dynamic defaultValue}) {
+    return _settingsBox.get(key, defaultValue: defaultValue);
+  }
+
+  Future<void> setSetting(String key, dynamic value) async {
+    await _settingsBox.put(key, value);
+  }
+
+  Box<dynamic> get settingsBox => _settingsBox;
 
   // --- Groups ---
 

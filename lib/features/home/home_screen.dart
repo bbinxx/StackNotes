@@ -6,6 +6,7 @@ import '../groups/groups_screen.dart';
 import '../inbox/inbox_screen.dart';
 import '../recent/recent_screen.dart';
 import '../tags/tags_screen.dart';
+import '../settings/settings_screen.dart';
 
 final _navIndexProvider = StateProvider<int>((ref) => 0);
 
@@ -22,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
       RecentScreen(),
       InboxScreen(),
       TagsScreen(),
+      SettingsScreen(),
     ];
 
     return Scaffold(
@@ -67,7 +69,13 @@ class HomeScreen extends ConsumerWidget {
               activeIcon: Icon(Icons.label_rounded),
               label: 'Tags',
             ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.settings_rounded),
+              activeIcon: Icon(Icons.settings_rounded),
+              label: 'Settings',
+            ),
           ],
+          type: BottomNavigationBarType.fixed,
         ),
       ),
     );

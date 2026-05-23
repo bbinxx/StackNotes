@@ -5,12 +5,27 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:crypto/crypto.dart';
 
+import '../services/hive_service.dart';
+
 final storageServiceProvider = Provider<StorageService>((ref) {
-  return StorageService();
+  return StorageService(ref.read(hiveServiceProvider));
 });
 
 class StorageService {
+  final HiveService _hiveService;
+
+  StorageService(this._hiveService);
+
   Future<String> getAppStorageDir() async {
+    final customDir = _hiveService.getSetting('library_dir') as String?;
+    if (customDir != null && customDir.isNotEmpty) {
+      final dir = Directory(customDir);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      return dir.path;
+    }
+
     Directory directory;
     if (Platform.isAndroid) {
       directory = (await getExternalStorageDirectory()) ??
