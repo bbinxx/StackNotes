@@ -28,12 +28,13 @@ final recentPdfProvider = Provider<List<PdfItem>>((ref) {
       .toList();
 });
 
-/// All unique tags across all PDFs
+/// All unique tags across all PDFs (including page-level tags)
 final allTagsProvider = Provider<List<String>>((ref) {
   final all = ref.watch(pdfProvider);
   final tags = <String>{};
   for (final pdf in all) {
     tags.addAll(pdf.tags);
+    tags.addAll(pdf.pageTags.values);
   }
   return tags.toList()..sort();
 });

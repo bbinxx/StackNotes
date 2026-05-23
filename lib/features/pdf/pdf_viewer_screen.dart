@@ -96,18 +96,16 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   String? get _currentPageTag => _pdf.pageTags[_currentPage];
 
   void _showPageTagDialog() {
-    const predefinedTags = [
-      'Important',
-      'Last Day',
-      'Revision',
-      'Done',
-      'Difficult',
-      'Easy',
-    ];
+    final allExistingTags = List<String>.from(ref.read(allTagsProvider));
+    final initialSuggestions = ['Important', 'Last Day', 'Revision', 'Done', 'Difficult', 'Easy'];
+    final displayTags = (Set<String>.from(initialSuggestions)..addAll(allExistingTags)..addAll(_pdf.tags)).toList()..sort();
+    
     String? selected = _currentPageTag;
+    final newTagController = TextEditingController();
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.darkCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -115,7 +113,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,93 +127,139 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    // "None" option
-                    GestureDetector(
-                      onTap: () => setSheet(() => selected = null),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: selected == null
-                              ? AppColors.accent.withOpacity(0.2)
-                              : AppColors.darkSurface,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: selected == null
-                                ? AppColors.accent
-                                : AppColors.darkBorder,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Text(
-                          'None',
-                          style: TextStyle(
-                            color: selected == null
-                                ? AppColors.accent
-                                : AppColors.textSecondary,
-                            fontWeight: selected == null
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                    ...predefinedTags.map((tag) {
-                      final isSelected = selected == tag;
-                      return GestureDetector(
-                        onTap: () => setSheet(() => selected = tag),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.tagColor(tag).withOpacity(0.2)
-                                : AppColors.darkSurface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.tagColor(tag)
-                                  : AppColors.darkBorder,
-                              width: 1.5,
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        // "None" option
+                        GestureDetector(
+                          onTap: () => setSheet(() => selected = null),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: selected == null
+                                  ? AppColors.accent.withOpacity(0.2)
+                                  : AppColors.darkSurface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: selected == null
+                                    ? AppColors.accent
+                                    : AppColors.darkBorder,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              'None',
+                              style: TextStyle(
+                                color: selected == null
+                                    ? AppColors.accent
+                                    : AppColors.textSecondary,
+                                fontWeight: selected == null
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (isSelected)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 5),
-                                  child: Icon(
-                                    Icons.check_rounded,
-                                    size: 13,
-                                    color: AppColors.tagColor(tag),
-                                  ),
-                                ),
-                              Text(
-                                tag,
-                                style: TextStyle(
+                        ),
+                        ...displayTags.map((tag) {
+                          final isSelected = selected == tag;
+                          return GestureDetector(
+                            onTap: () => setSheet(() => selected = tag),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.tagColor(tag).withOpacity(0.2)
+                                    : AppColors.darkSurface,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
                                   color: isSelected
                                       ? AppColors.tagColor(tag)
-                                      : AppColors.textSecondary,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                  fontSize: 13,
+                                      : AppColors.darkBorder,
+                                  width: 1.5,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isSelected)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 5),
+                                      child: Icon(
+                                        Icons.check_rounded,
+                                        size: 13,
+                                        color: AppColors.tagColor(tag),
+                                      ),
+                                    ),
+                                  Text(
+                                    tag,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? AppColors.tagColor(tag)
+                                          : AppColors.textSecondary,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Divider(color: AppColors.darkBorder),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: newTagController,
+                  style: const TextStyle(color: AppColors.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'Create custom tag...',
+                    hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.add_rounded, color: AppColors.accent, size: 20),
+                      onPressed: () {
+                        final tagText = newTagController.text.trim();
+                        if (tagText.isNotEmpty) {
+                          setSheet(() {
+                            selected = tagText;
+                            if (!displayTags.contains(tagText)) {
+                              displayTags.add(tagText);
+                              displayTags.sort();
+                            }
+                          });
+                          newTagController.clear();
+                        }
+                      },
+                    ),
+                  ),
+                  onSubmitted: (val) {
+                    final tagText = val.trim();
+                    if (tagText.isNotEmpty) {
+                      setSheet(() {
+                        selected = tagText;
+                        if (!displayTags.contains(tagText)) {
+                          displayTags.add(tagText);
+                          displayTags.sort();
+                        }
+                      });
+                      newTagController.clear();
+                    }
+                  },
                 ),
                 const SizedBox(height: 20),
                 SizedBox(
@@ -231,6 +275,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
                       setState(
                           () => _pdf = _pdf.copyWith(pageTags: updatedTags));
                       ref.read(pdfProvider.notifier).updatePdf(_pdf);
+                      newTagController.dispose();
                       Navigator.pop(ctx);
                     },
                     style: ElevatedButton.styleFrom(

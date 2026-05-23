@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
+import '../../models/group.dart';
 import '../../providers/pdf_provider.dart';
+import '../../providers/group_provider.dart';
 import '../../theme/app_theme.dart';
 
 // Only import receive_sharing_intent on mobile platforms
@@ -131,6 +133,103 @@ class ImportService {
   }
 }
 
+// --- Helpers ---
+
+String _getGroupFullPath(Group group, List<Group> allGroups) {
+  List<String> path = [group.name];
+  String? currentId = group.parentId;
+  while (currentId != null) {
+    final parent = allGroups.where((g) => g.id == currentId).firstOrNull;
+    if (parent != null) {
+      path.insert(0, parent.name);
+      currentId = parent.parentId;
+    } else {
+      break;
+    }
+  }
+  return path.join(' > ');
+}
+
+Future<String?> _showCreateGroupDialog(BuildContext context, WidgetRef ref) async {
+  final nameController = TextEditingController();
+  final groups = ref.read(groupProvider);
+  String? selectedParentId;
+
+  final newGroup = await showDialog<Group>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        backgroundColor: AppColors.darkCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Create New Group',
+            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              style: const TextStyle(color: AppColors.textPrimary),
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Group Name',
+                hintText: 'e.g. Science, Semester 1',
+              ),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String?>(
+              value: selectedParentId,
+              dropdownColor: AppColors.darkCard,
+              style: const TextStyle(color: AppColors.textPrimary),
+              decoration: const InputDecoration(
+                labelText: 'Parent Group (Optional)',
+                prefixIcon: Icon(Icons.folder_open_rounded, color: AppColors.textSecondary),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('None (Root Group)'),
+                ),
+                ...groups.map((group) {
+                  return DropdownMenuItem<String?>(
+                    value: group.id,
+                    child: Text(_getGroupFullPath(group, groups)),
+                  );
+                }),
+              ],
+              onChanged: (val) {
+                setDialogState(() {
+                  selectedParentId = val;
+                });
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final name = nameController.text.trim();
+              if (name.isNotEmpty) {
+                final group = await ref.read(groupProvider.notifier).addGroup(name, parentId: selectedParentId);
+                if (ctx.mounted) Navigator.pop(ctx, group);
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accent,
+            ),
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    ),
+  );
+  nameController.dispose();
+  return newGroup?.id;
+}
+
 class _ImportBottomSheet extends ConsumerStatefulWidget {
   final String sourcePath;
   final TextEditingController titleController;
@@ -151,11 +250,19 @@ class _ImportBottomSheet extends ConsumerStatefulWidget {
 
 class _ImportBottomSheetState extends ConsumerState<_ImportBottomSheet> {
   bool _isSaving = false;
+  String? _selectedGroupId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedGroupId = widget.targetGroupId;
+  }
 
   @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.of(context).viewInsets.bottom;
     final screenH = MediaQuery.of(context).size.height;
+    final groups = ref.watch(groupProvider);
 
     return Container(
       height: screenH * 0.9,
@@ -222,7 +329,7 @@ class _ImportBottomSheetState extends ConsumerState<_ImportBottomSheet> {
               ),
             ),
           ),
-          // Bottom sheet with title + save
+          // Bottom sheet with title + group + save
           Padding(
             padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomPad),
             child: Column(
@@ -236,6 +343,61 @@ class _ImportBottomSheetState extends ConsumerState<_ImportBottomSheet> {
                     prefixIcon: Icon(Icons.title_rounded,
                         color: AppColors.textSecondary),
                   ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String?>(
+                        value: _selectedGroupId,
+                        dropdownColor: AppColors.darkCard,
+                        style: const TextStyle(color: AppColors.textPrimary),
+                        decoration: const InputDecoration(
+                          labelText: 'Assign to Group',
+                          prefixIcon: Icon(Icons.folder_open_rounded,
+                              color: AppColors.textSecondary),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Inbox (No Group)'),
+                          ),
+                          ...groups.map((group) {
+                            return DropdownMenuItem<String?>(
+                              value: group.id,
+                              child: Text(_getGroupFullPath(group, groups)),
+                            );
+                          }),
+                        ],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedGroupId = val;
+                          });
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: AppColors.darkCard,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.darkBorder),
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.create_new_folder_rounded, color: AppColors.accent),
+                        tooltip: 'Create New Group',
+                        onPressed: () async {
+                          final newId = await _showCreateGroupDialog(context, ref);
+                          if (newId != null) {
+                            setState(() {
+                              _selectedGroupId = newId;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -299,7 +461,7 @@ class _ImportBottomSheetState extends ConsumerState<_ImportBottomSheet> {
     final result = await widget.ref.read(pdfProvider.notifier).addPdf(
           title: title,
           sourcePath: widget.sourcePath,
-          groupId: widget.targetGroupId,
+          groupId: _selectedGroupId,
         );
 
     if (mounted) {
@@ -323,7 +485,7 @@ class _ImportBottomSheetState extends ConsumerState<_ImportBottomSheet> {
   }
 }
 
-class _MultiImportBottomSheet extends StatefulWidget {
+class _MultiImportBottomSheet extends ConsumerStatefulWidget {
   final List<PlatformFile> files;
   final String? targetGroupId;
   final Ref ref;
@@ -335,13 +497,14 @@ class _MultiImportBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<_MultiImportBottomSheet> createState() => _MultiImportBottomSheetState();
+  ConsumerState<_MultiImportBottomSheet> createState() => _MultiImportBottomSheetState();
 }
 
-class _MultiImportBottomSheetState extends State<_MultiImportBottomSheet> {
+class _MultiImportBottomSheetState extends ConsumerState<_MultiImportBottomSheet> {
   bool _isSaving = false;
   late List<TextEditingController> _controllers;
   late List<bool> _isSelected;
+  String? _globalGroupId;
 
   @override
   void initState() {
@@ -350,6 +513,7 @@ class _MultiImportBottomSheetState extends State<_MultiImportBottomSheet> {
         .map((f) => TextEditingController(text: f.name.replaceAll('.pdf', '')))
         .toList();
     _isSelected = List<bool>.filled(widget.files.length, true);
+    _globalGroupId = widget.targetGroupId;
   }
 
   @override
@@ -398,7 +562,7 @@ class _MultiImportBottomSheetState extends State<_MultiImportBottomSheet> {
       final result = await widget.ref.read(pdfProvider.notifier).addPdf(
             title: title,
             sourcePath: file.path!,
-            groupId: widget.targetGroupId,
+            groupId: _globalGroupId,
           );
 
       if (result != null) {
@@ -433,6 +597,7 @@ class _MultiImportBottomSheetState extends State<_MultiImportBottomSheet> {
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.of(context).viewInsets.bottom;
     final screenH = MediaQuery.of(context).size.height;
+    final groups = ref.watch(groupProvider);
 
     return Container(
       height: screenH * 0.85,
@@ -498,6 +663,66 @@ class _MultiImportBottomSheetState extends State<_MultiImportBottomSheet> {
                       color: AppColors.textMuted),
                   onPressed: () => Navigator.pop(context),
                 )
+              ],
+            ),
+          ),
+          const Divider(color: AppColors.darkBorder, height: 1),
+          // Global Group Selector for the batch
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String?>(
+                    value: _globalGroupId,
+                    dropdownColor: AppColors.darkCard,
+                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                    decoration: const InputDecoration(
+                      labelText: 'Assign All to Group',
+                      prefixIcon: Icon(Icons.folder_open_rounded,
+                          color: AppColors.textSecondary, size: 18),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('Inbox (No Group)'),
+                      ),
+                      ...groups.map((group) {
+                        return DropdownMenuItem<String?>(
+                          value: group.id,
+                          child: Text(_getGroupFullPath(group, groups)),
+                        );
+                      }),
+                    ],
+                    onChanged: (val) {
+                      setState(() {
+                        _globalGroupId = val;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.darkCard,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.darkBorder),
+                  ),
+                  child: IconButton(
+                    icon: const Icon(Icons.create_new_folder_rounded, color: AppColors.accent, size: 20),
+                    tooltip: 'Create New Group',
+                    onPressed: () async {
+                      final newId = await _showCreateGroupDialog(context, ref);
+                      if (newId != null) {
+                        setState(() {
+                          _globalGroupId = newId;
+                        });
+                      }
+                    },
+                  ),
+                ),
               ],
             ),
           ),

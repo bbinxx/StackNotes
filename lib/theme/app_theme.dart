@@ -37,7 +37,11 @@ class AppColors {
   };
 
   static Color tagColor(String tag) {
-    return tagColors[tag] ?? accent;
+    if (tagColors.containsKey(tag)) return tagColors[tag]!;
+    // Generate a stable color based on tag string hash
+    final hash = tag.hashCode;
+    final hue = (hash.abs() % 360).toDouble();
+    return HSLColor.fromAHSL(1.0, hue, 0.65, 0.6).toColor();
   }
 }
 

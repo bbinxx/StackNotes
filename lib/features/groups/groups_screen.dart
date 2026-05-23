@@ -490,15 +490,12 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   }
 
   void _showTagsDialog(PdfItem pdf) {
-    const predefinedTags = [
-      'Important',
-      'Last Day',
-      'Revision',
-      'Done',
-      'Difficult',
-      'Easy',
-    ];
+    final allExistingTags = List<String>.from(ref.read(allTagsProvider));
+    final initialSuggestions = ['Important', 'Last Day', 'Revision', 'Done', 'Difficult', 'Easy'];
+    final displayTags = (Set<String>.from(initialSuggestions)..addAll(allExistingTags)..addAll(pdf.tags)).toList()..sort();
+    
     List<String> selectedTags = List.from(pdf.tags);
+    final newTagController = TextEditingController();
 
     showDialog(
       context: context,
@@ -509,68 +506,135 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Manage Tags',
               style: TextStyle(color: AppColors.textPrimary)),
-          content: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: predefinedTags.map((tag) {
-              final selected = selectedTags.contains(tag);
-              return GestureDetector(
-                onTap: () {
-                  setDialogState(() {
-                    if (selected) {
-                      selectedTags.remove(tag);
-                    } else {
-                      selectedTags.add(tag);
-                    }
-                  });
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppColors.tagColor(tag).withOpacity(0.2)
-                        : AppColors.darkSurface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: selected
-                          ? AppColors.tagColor(tag)
-                          : AppColors.darkBorder,
-                      width: 1.5,
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Select or create tags:',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: displayTags.map((tag) {
+                        final selected = selectedTags.contains(tag);
+                        return GestureDetector(
+                          onTap: () {
+                            setDialogState(() {
+                              if (selected) {
+                                selectedTags.remove(tag);
+                              } else {
+                                selectedTags.add(tag);
+                              }
+                            });
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppColors.tagColor(tag).withOpacity(0.2)
+                                  : AppColors.darkSurface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: selected
+                                    ? AppColors.tagColor(tag)
+                                    : AppColors.darkBorder,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (selected)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 5),
+                                    child: Icon(Icons.check_rounded,
+                                        size: 13,
+                                        color: AppColors.tagColor(tag)),
+                                  ),
+                                Text(
+                                  tag,
+                                  style: TextStyle(
+                                    color: selected
+                                        ? AppColors.tagColor(tag)
+                                        : AppColors.textSecondary,
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (selected)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 5),
-                          child: Icon(Icons.check_rounded,
-                              size: 13,
-                              color: AppColors.tagColor(tag)),
-                        ),
-                      Text(
-                        tag,
-                        style: TextStyle(
-                          color: selected
-                              ? AppColors.tagColor(tag)
-                              : AppColors.textSecondary,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-              );
-            }).toList(),
+                const SizedBox(height: 16),
+                const Divider(color: AppColors.darkBorder),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: newTagController,
+                  style: const TextStyle(color: AppColors.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'Create custom tag...',
+                    hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.add_rounded, color: AppColors.accent, size: 20),
+                      onPressed: () {
+                        final tagText = newTagController.text.trim();
+                        if (tagText.isNotEmpty) {
+                          setDialogState(() {
+                            if (!selectedTags.contains(tagText)) {
+                              selectedTags.add(tagText);
+                            }
+                            if (!displayTags.contains(tagText)) {
+                              displayTags.add(tagText);
+                              displayTags.sort();
+                            }
+                          });
+                          newTagController.clear();
+                        }
+                      },
+                    ),
+                  ),
+                  onSubmitted: (val) {
+                    final tagText = val.trim();
+                    if (tagText.isNotEmpty) {
+                      setDialogState(() {
+                        if (!selectedTags.contains(tagText)) {
+                          selectedTags.add(tagText);
+                        }
+                        if (!displayTags.contains(tagText)) {
+                          displayTags.add(tagText);
+                          displayTags.sort();
+                        }
+                      });
+                      newTagController.clear();
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () {
+                newTagController.dispose();
+                Navigator.pop(ctx);
+              },
               child: const Text('Cancel',
                   style: TextStyle(color: AppColors.textMuted)),
             ),
@@ -579,6 +643,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                 ref.read(pdfProvider.notifier).updatePdf(
                       pdf.copyWith(tags: selectedTags),
                     );
+                newTagController.dispose();
                 Navigator.pop(ctx);
               },
               style: ElevatedButton.styleFrom(
