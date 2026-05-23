@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -12,26 +13,33 @@ class StorageService {
   Future<String> getAppStorageDir() async {
     Directory directory;
     if (Platform.isAndroid) {
-      directory = (await getExternalStorageDirectory()) ?? await getApplicationDocumentsDirectory();
+      directory = (await getExternalStorageDirectory()) ??
+          await getApplicationDocumentsDirectory();
     } else {
       directory = await getApplicationDocumentsDirectory();
     }
-    
-    final pdfDir = Directory(p.join(directory.path, 'pdfs'));
+
+    final pdfDir = Directory(p.join(directory.path, 'stack_notes_pdfs'));
     if (!await pdfDir.exists()) {
       await pdfDir.create(recursive: true);
     }
     return pdfDir.path;
   }
 
-  Future<String> copyFileToAppStorage(String sourcePath, String newFileName) async {
+  /// Copies file into app storage in a background isolate (non-blocking).
+  Future<String> copyFileToAppStorage(
+      String sourcePath, String newFileName) async {
     final appStorageDir = await getAppStorageDir();
     final extension = p.extension(sourcePath);
     final fileName = '$newFileName$extension';
     final destinationPath = p.join(appStorageDir, fileName);
-    
-    final file = File(sourcePath);
-    await file.copy(destinationPath);
+
+    // Use isolate for large file copying
+    await Isolate.run(() async {
+      final file = File(sourcePath);
+      await file.copy(destinationPath);
+    });
+
     return destinationPath;
   }
 
@@ -42,15 +50,21 @@ class StorageService {
     }
   }
 
+  /// Compute MD5 hash in a background isolate.
   Future<String> calculateFileHash(String filePath) async {
+    final hash = await Isolate.run(() async {
+      final file = File(filePath);
+      if (!await file.exists()) return '';
+      final bytes = await file.readAsBytes();
+      return md5.convert(bytes).toString();
+    });
+    return hash;
+  }
+
+  /// Get file size in bytes.
+  Future<int> getFileSize(String filePath) async {
     final file = File(filePath);
-    if (!await file.exists()) return '';
-    
-    // For very large files, stream reading is better, 
-    // but for PDFs a direct hash calculation works well enough.
-    // In a highly optimized version, run this in an Isolate.
-    final bytes = await file.readAsBytes();
-    final digest = md5.convert(bytes);
-    return digest.toString();
+    if (!await file.exists()) return 0;
+    return await file.length();
   }
 }

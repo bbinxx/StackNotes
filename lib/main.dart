@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'services/hive_service.dart';
-import 'features/groups/groups_screen.dart';
+import 'features/home/home_screen.dart';
 import 'features/import/import_service.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   final hiveService = HiveService();
   await hiveService.init();
 
@@ -21,20 +22,20 @@ void main() async {
 }
 
 class StackNotesApp extends ConsumerStatefulWidget {
-  const StackNotesApp({Key? key}) : super(key: key);
+  const StackNotesApp({super.key});
 
   @override
   ConsumerState<StackNotesApp> createState() => _StackNotesAppState();
 }
 
 class _StackNotesAppState extends ConsumerState<StackNotesApp> {
-  
   @override
   void initState() {
     super.initState();
-    // Initialize Intent sharing on app startup
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(importServiceProvider).initSharingIntent(context);
+      if (mounted) {
+        ref.read(importServiceProvider).initSharingIntent(context);
+      }
     });
   }
 
@@ -43,26 +44,10 @@ class _StackNotesAppState extends ConsumerState<StackNotesApp> {
     return MaterialApp(
       title: 'StackNotes',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blueGrey,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        appBarTheme: const AppBarTheme(
-          centerTitle: false,
-          elevation: 0,
-        ),
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blueGrey,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
-      themeMode: ThemeMode.system,
-      home: const GroupsScreen(),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.dark,
+      home: const HomeScreen(),
     );
   }
 }
