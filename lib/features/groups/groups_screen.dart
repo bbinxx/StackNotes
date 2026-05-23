@@ -698,7 +698,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final allGroups = ref.watch(groupProvider);
     final allPdfs = ref.watch(pdfProvider);
     final groupNotifier = ref.read(groupProvider.notifier);
 

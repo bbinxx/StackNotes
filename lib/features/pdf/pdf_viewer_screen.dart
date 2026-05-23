@@ -26,7 +26,6 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   int _currentPage = 1;
   int _totalPages = 1;
   bool _isRevisionMode = false;
-  bool _showControls = true;
   int _revisionIndex = 0; // current index within bookmarked pages
 
   @override
