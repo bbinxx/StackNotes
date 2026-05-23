@@ -46,7 +46,6 @@ jobs:
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release-artifacts/stacknotes-android-arm32.apk
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release-artifacts/stacknotes-android-arm64.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk release-artifacts/stacknotes-android-x64.apk
-          cp build/app/outputs/flutter-apk/app-release.apk release-artifacts/stacknotes-android-universal.apk
 
       - name: Build Linux App
         run: flutter build linux --release
@@ -136,7 +135,7 @@ jobs:
       - name: Organize iOS Assets
         run: |
           mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
+          cp -r build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app Payload/
           zip -r release-artifacts/stacknotes-ios-unsigned.ipa Payload
           rm -rf Payload
 
