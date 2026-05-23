@@ -1,0 +1,46 @@
+name: stack_notes
+description: "A PDF viewer ."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.4.9
+
+  # Local Database
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  
+  # PDF Viewer
+  syncfusion_flutter_pdfviewer: ^33.2.3
+  
+  # File System & Paths
+  path_provider: ^2.1.2
+  file_picker: ^8.0.0
+  
+  # Intent Handling (Android/iOS)
+  receive_sharing_intent: ^1.6.0
+  
+  # Utilities
+  uuid: ^4.3.3
+  path: ^1.8.3
+  crypto: ^3.0.3 # For file hashing (MD5/SHA)
+
+  cupertino_icons: ^1.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+  hive_generator: ^2.0.1
+  build_runner: ^2.4.8
+
+flutter:
+  uses-material-design: true
